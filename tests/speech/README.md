@@ -1,0 +1,1 @@
+По одной записи из тестовой части [FLEURS](https://huggingface.co/datasets/google/fleurs) (Google, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), перекодированы в Opus. Нужны для проверки собранного образа.
