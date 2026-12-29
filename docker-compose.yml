@@ -2,8 +2,7 @@ name: asr-service
 
 services:
   asr:
-    build: .
-    image: asr-service:local
+    image: ${ASR_IMAGE:-ghcr.io/ibuben/asr-service:latest}
     init: true
     restart: unless-stopped
     # По умолчанию только localhost. Для других машин: ASR_PUBLISH_HOST=<адрес сервера во внутренней сети>.

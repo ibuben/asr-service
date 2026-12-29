@@ -4,18 +4,20 @@
 
 ## Запуск на сервере
 
-Нужны Docker с Compose и около 3 ГБ на диске на время сборки. В папке репозитория:
+Нужны x86-64 сервер, Docker с Compose и около 1 ГБ на диске. Исходники не нужны, образ скачивается готовым:
 
 ```bash
+mkdir asr-service && cd asr-service
+curl -fsSLO https://raw.githubusercontent.com/ibuben/asr-service/main/docker-compose.yml
 [ -f .env ] || echo "ASR_TOKEN=$(openssl rand -hex 32)" > .env
 chmod 600 .env
-docker compose up -d --build
+docker compose up -d
 docker compose ps
 ```
 
 Дождитесь статуса `healthy`. Токен для клиентов лежит в `.env`.
 
-Модели скачиваются при сборке образа и сверяются по SHA-256. По умолчанию сервис доступен только на `127.0.0.1:8001`. Чтобы открыть его во внутренней сети, задайте в `.env` адрес сервера: `ASR_PUBLISH_HOST=10.0.0.5`. Порт меняется через `ASR_PUBLISH_PORT`. Не публикуйте сервис в интернет: трафик не шифруется.
+По умолчанию сервис доступен только на `127.0.0.1:8001`. Чтобы открыть его во внутренней сети, задайте в `.env` адрес сервера: `ASR_PUBLISH_HOST=10.0.0.5`. Порт меняется через `ASR_PUBLISH_PORT`. Не публикуйте сервис в интернет: трафик не шифруется.
 
 Пример для PHP-бота с запасным Whisper: [examples/asr.php](examples/asr.php).
 
@@ -90,6 +92,25 @@ python3 scripts/compare.py recordings --whisper http://127.0.0.1:9000
 
 Итог в `compare-out/report.md` и `compare-out/results.csv`; там есть тексты записей. Регистр, пунктуация и узбекский алфавит на WER не влияют, а числа цифрами и словами считаются разными: пишите их в точном тексте так, как хотите видеть.
 
+## Обновление и сборка
+
+Обновить до последнего образа:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Закрепить версию: `ASR_IMAGE=ghcr.io/ibuben/asr-service:sha-…` в `.env`.
+
+Собрать из исходников (около 3 ГБ на диске на время сборки):
+
+```bash
+git clone https://github.com/ibuben/asr-service.git && cd asr-service
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+Модели скачиваются при сборке образа и сверяются по SHA-256.
+
 ## Без Docker
 
 Нужны Rust 1.88+ и ffmpeg.
@@ -108,4 +129,4 @@ cargo run --release -- serve
 
 ## Лицензии
 
-tinyasr и его модели: Apache 2.0 (`vendor/tinyasr/LICENSE`). Silero VAD: MIT. В образ входит ffmpeg из Debian (GPL).
+Код сервиса: [Apache 2.0](LICENSE). tinyasr и его модели: Apache 2.0 (`vendor/tinyasr/LICENSE`). Silero VAD: MIT. В образ входит ffmpeg из Debian (GPL).

@@ -1,0 +1,6 @@
+# Собрать образ из исходников вместо скачивания:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  asr:
+    build: .
+    image: asr-service:local

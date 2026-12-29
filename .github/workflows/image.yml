@@ -1,0 +1,80 @@
+name: image
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --locked
+      - run: python3 tests/test_compare.py
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
+            type=semver,pattern={{version}}
+          labels: |
+            org.opencontainers.image.licenses=Apache-2.0
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: asr-service:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Проверить образ на синтезированной речи
+        env:
+          ASR_IMAGE: asr-service:test
+          ASR_TOKEN: test
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
+          espeak-ng -v en -s 130 -w speech.wav "Good morning. The weather is very nice today."
+          docker compose up -d --wait --wait-timeout 60 || { docker compose logs; exit 1; }
+          url=http://127.0.0.1:8001/v1/audio/transcriptions
+          answer=$(curl -sS --fail-with-body -H "Authorization: Bearer test" -F file=@speech.wav -F language=en $url)
+          echo "$answer"
+          echo "$answer" | grep -qi "weather"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -F file=@speech.wav $url)" = 401
+          docker compose down -v
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
