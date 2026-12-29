@@ -1,0 +1,7 @@
+target
+models
+.env
+.git
+recordings
+compare-out
+__pycache__

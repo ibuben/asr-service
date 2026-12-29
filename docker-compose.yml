@@ -1,0 +1,28 @@
+name: asr-service
+
+services:
+  asr:
+    build: .
+    image: asr-service:local
+    init: true
+    restart: unless-stopped
+    # По умолчанию только localhost. Для других машин: ASR_PUBLISH_HOST=<адрес сервера во внутренней сети>.
+    ports:
+      - "${ASR_PUBLISH_HOST:-127.0.0.1}:${ASR_PUBLISH_PORT:-8001}:8000"
+    environment:
+      ASR_TOKEN: ${ASR_TOKEN:?задайте ASR_TOKEN в файле .env}
+      ASR_LANGUAGES: ${ASR_LANGUAGES:-ru,en,uz}
+      ASR_UZ_VARIANT: ${ASR_UZ_VARIANT:-uz-Latn}
+      ASR_UZ_SPELLING: ${ASR_UZ_SPELLING:-official}
+      ASR_THREADS: ${ASR_THREADS:-4}
+      ASR_WORKERS: ${ASR_WORKERS:-1}
+      ASR_QUEUE: ${ASR_QUEUE:-16}
+    read_only: true
+    # Загруженные файлы: на диске, чтобы очередь больших записей не съела память.
+    volumes:
+      - tmp:/tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  tmp:
